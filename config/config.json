@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/config.2.0.schema.json",
+  "version": "2.0",
+  "bundles": {
+    "t-rx-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/tRx/TRxWebPart.js",
+          "manifest": "./src/webparts/tRx/TRxWebPart.manifest.json"
+        }
+      ]
+    }
+  },
+  "externals": {},
+  "localizedResources": {
+    "TRxWebPartStrings": "lib/webparts/tRx/loc/{locale}.js"
+  }
+}
