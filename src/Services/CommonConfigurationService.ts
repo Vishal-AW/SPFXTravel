@@ -4,6 +4,10 @@ export function GetAllCommonConfiguration(WebUrl: string, spHttpClient: any) {
     return getMethod(WebUrl, spHttpClient, "");
 }
 
+export function getCommonConfigurationFlow(WebUrl: string, spHttpClient: any) {
+    return getMethod(WebUrl, spHttpClient, "(Title eq 'Travel Admin Flow' and Allow eq 1) or (Title eq 'Travel Advance Flow' and Allow eq 1) or (Title eq 'Travel Policy Allow' and Allow eq 1)");
+}
+
 
 async function getMethod(WebUrl: string, spHttpClient: any, filter: string) {
     let option = {

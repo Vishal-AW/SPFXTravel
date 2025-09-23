@@ -5,7 +5,8 @@ import { GetEmpID } from "../Services/EmpBasicinfo";
 import { GetAllTravelData, SaveTravelRquest } from "../Services/TravelRequestServices";
 import { GetAllCommonConfiguration } from "../Services/CommonConfigurationService";
 import { GetModuleData } from "../Services/GENApprovermaster";
-//import { WebPartContext } from "@microsoft/sp-webpart-base";
+import { GetAllCity } from "../Services/CityMasterService";
+import { CheckCircle, MessageSquare } from "lucide-react";
 
 interface TravelRequestFormProps {
   onBack: () => void;
@@ -115,6 +116,8 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
   const [empdata, setEmpData] = useState<any[]>([]);
   const [commonConfigData, setCommonConfigData] = useState<any[]>([]);
   const [approverRoleData, setApproverRoleData] = useState<any[]>([]);
+  const [cityData, setCityData] = useState<any[]>([]);
+  const [comment, setComment] = useState<string>('');
 
   console.log(userName,empdata,approverRoleData,commonConfigData,setUserID,setUserName)
 
@@ -126,6 +129,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
             fetchEmpData(id);
             fetchCommonConfigration();
             getApproverRoles();
+            fetchAllCity();
           }, []);
     
       const fetchEmpData = async (id:number) => {
@@ -161,6 +165,15 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
           let ApproverRoleData = GENApproverMaster.value;
           
           setApproverRoleData(ApproverRoleData);
+        }
+
+        const fetchAllCity = async () => {
+	
+          let GetCity: any = await GetAllCity(props.SiteURL, props.spHttpClient);
+
+          let CityData = GetCity.value;
+          
+          setCityData(CityData);
         }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -272,21 +285,53 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
  
   return `AW-${month}-${yearShort}-${formattedNumber}`;
 };
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSave(formData);
 
+  const handleSubmitForApproval = async () => {
     try {
 
-      const RequestID = generateRequestID(props);
+      const RequestID = await generateRequestID(props);
       console.log("Generated Request ID:", RequestID);
           
           const items = {
-            __metadata: { type: "SP.Data.BillofMaterialListItem" },
-            RequestID: RequestID,
-            
-            Creator: { results: [userID] },
-          };
+              RequestID: RequestID,
+              CurrentApproval: "Manager",
+              CreatorId: userID,            
+              PreviousApprover: "Manager",              
+              StatusNameId: 2,                
+              InternalStatus: "Pending",
+              VendorCode: "",
+              EmployeeName: formData.employeeName,
+              EmployeeID: formData.EmpCode,
+              Department: empdata.filter(emp => emp.User_Name.Id === userID).map(emp => emp.Department.Department).join(','),
+              Designation: formData.designation,
+              Grade: empdata.filter(emp => emp.User_Name.Id === userID).map(emp => emp.Grade.Grade).join(','),
+              TourType: formData.requestType,
+              Comment: formData.remarks,
+              SendToVendor: "Yes",            
+              FlowType: "Standard",              
+              NeedMoreInfoToCreator: false,
+              RequestType: formData.requestType,
+              Visa: false,
+              Advance: formData.advance,
+              AdvanceRemark: formData.advance ? formData.advanceRemark : "",
+              Hotel: formData.hotel,
+              HotelRemark: formData.hotel ? formData.hotelRemark : "",
+              Car: formData.car,
+              CarRemark: formData.car ? formData.carRemark : "",
+              TravelTypeId: formData.travelType === 'oneWay' ? 1 : formData.travelType === 'roundTrip' ? 2 : 3,
+              SeatPreferenceId: formData.seatPreference === 'Window' ? 1 : formData.seatPreference === 'Aisle' ? 2 : formData.seatPreference === 'Middle' ? 3 : formData.seatPreference === 'No Preference' ? 4 : null,
+              MealPreferenceId: formData.mealPreference === 'Vegetarian' ? 1 : formData.mealPreference === 'Non-Vegetarian' ? 2 : formData.mealPreference === 'Vegan' ? 3 : formData.mealPreference === 'Kosher' ? 4 : formData.mealPreference === 'No Preference' ? 5 : null,
+              TravelAdminallow: true,     
+              TravelAdmin: "true",        
+              TravelFinanceallow: true,   
+              TravelFinance: "true",      
+              ExpenseAdminallow: true,    
+              ExpenseAdmin: "true",       
+              ExpenseFinanceallow: true,  
+              ExpenseFinance: "true",     
+              NeedMoreInfoFlow: "false",  
+            };
+
       
               const added = SaveTravelRquest(props.SiteURL, props.spHttpClient, items);
               console.log("Added item:", added);
@@ -296,12 +341,8 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
         }
   };
 
-  const handleSaveAsDraft = () => {
+    const handleSaveAsDraft = () => {
     onSave({ ...formData, status: 'Draft' });
-  };
-
-  const handleSubmitForApproval = () => {
-    onSave({ ...formData, status: 'Pending' });
   };
 
   return (
@@ -313,7 +354,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
         <h1 className="form-title">New Travel Request</h1>
       </div>
 
-      <form className="request-form" onSubmit={handleSubmit}>
+      <form className="request-form">
         <div className="form-grid">
           {/* Requisition Details */}
           <div className="form-section">
@@ -551,6 +592,10 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                   required
                 >
                   <option value="">Select City</option>
+                  {cityData.map(city => (
+                    <option key={city.ID} value={city.CityName}>{city.CityName}</option>
+                  ))}
+                  {/* <option value="">Select City</option>
                   <option value="New York">New York</option>
                   <option value="Los Angeles">Los Angeles</option>
                   <option value="Chicago">Chicago</option>
@@ -560,7 +605,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                   <option value="San Antonio">San Antonio</option>
                   <option value="San Diego">San Diego</option>
                   <option value="Dallas">Dallas</option>
-                  <option value="San Jose">San Jose</option>
+                  <option value="San Jose">San Jose</option> */}
                 </select>
               </div>
               <div className="form-group">
@@ -573,6 +618,10 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                   required
                 >
                   <option value="">Select City</option>
+                  {cityData.map(city => (
+                    <option key={city.ID} value={city.CityName}>{city.CityName}</option>
+                  ))}
+                  {/* <option value="">Select City</option>
                   <option value="New York">New York</option>
                   <option value="Los Angeles">Los Angeles</option>
                   <option value="Chicago">Chicago</option>
@@ -582,7 +631,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                   <option value="San Antonio">San Antonio</option>
                   <option value="San Diego">San Diego</option>
                   <option value="Dallas">Dallas</option>
-                  <option value="San Jose">San Jose</option>
+                  <option value="San Jose">San Jose</option> */}
                 </select>
               </div>
             </div>
@@ -673,8 +722,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                   <option value="Vegetarian">Vegetarian</option>
                   <option value="Non-Vegetarian">Non-Vegetarian</option>
                   <option value="Vegan">Vegan</option>
-                  <option value="Kosher">Kosher</option>
-                  <option value="Halal">Halal</option>
+                  <option value="Kosher">Kosher</option>              
                   <option value="No Preference">No Preference</option>
                 </select>
               </div>
@@ -737,6 +785,10 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                           required
                         >
                           <option value="">Select City</option>
+                          {cityData.map(city => (
+                            <option key={city.ID} value={city.CityName}>{city.CityName}</option>
+                          ))}
+                          {/* <option value="">Select City</option>
                           <option value="New York">New York</option>
                           <option value="Los Angeles">Los Angeles</option>
                           <option value="Chicago">Chicago</option>
@@ -746,7 +798,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                           <option value="San Antonio">San Antonio</option>
                           <option value="San Diego">San Diego</option>
                           <option value="Dallas">Dallas</option>
-                          <option value="San Jose">San Jose</option>
+                          <option value="San Jose">San Jose</option> */}
                         </select>
                       </div>
                       <div className="form-group">
@@ -757,6 +809,10 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                           required
                         >
                           <option value="">Select City</option>
+                          {cityData.map(city => (
+                            <option key={city.ID} value={city.CityName}>{city.CityName}</option>
+                          ))}
+                          {/* <option value="">Select City</option>
                           <option value="New York">New York</option>
                           <option value="Los Angeles">Los Angeles</option>
                           <option value="Chicago">Chicago</option>
@@ -766,7 +822,7 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
                           <option value="San Antonio">San Antonio</option>
                           <option value="San Diego">San Diego</option>
                           <option value="Dallas">Dallas</option>
-                          <option value="San Jose">San Jose</option>
+                          <option value="San Jose">San Jose</option> */}
                         </select>
                       </div>
                     </div>
@@ -874,6 +930,99 @@ const TravelRequestForm: React.FC<TravelRequestFormProps> = ({ onBack, onSave, p
             </div>
           </div>
         </div>
+
+        {/* Comment Section */}
+              <div className="view-section">
+                <div className="section-header">
+                  <MessageSquare className="section-icon" />
+                  <h2 className="section-title">COMMENT</h2>
+                </div>
+                
+                <div className="comment-section">
+                  <textarea
+                    className="comment-textarea"
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="Approve and send to Admin"
+                    rows={3}
+                  />
+                </div>
+              </div>
+
+              {/* Audit Log Details */}
+              <div className="view-section">
+                <div className="section-header">
+                  <CheckCircle className="section-icon" />
+                  <h2 className="section-title">AUDIT LOG DETAILS</h2>
+                </div>
+                
+                <div className="audit-log-grid">
+                  {/* Approver Route */}
+                  <div className="audit-column">
+                    <h3>APPROVER ROUTE</h3>
+                    <div className="approver-list">
+                      {empdata.map((approver, index) => (
+                        <div key={index} className="approver-item">
+                          <div className="approver-info">
+                            <div className="approver-name">{approver.approver}</div>
+                            <div className="approver-role">{approver.role}</div>
+                            <div className="approver-email">{approver.email}</div>
+                          </div>
+                          <div className="approver-status">
+                            {/* {getStatusIcon(approver.statusType)} */}
+                            <span className={`status-text ${approver.statusType}`}>
+                              {approver.status}
+                            </span>
+                          </div>
+                          {approver.statusType === 'pending' && (
+                            <div className="approver-actions">
+                              <button 
+                                className="approve-btn"
+                                //onClick={() => handleApprove(approver.approver)}
+                              >
+                                Approve
+                              </button>
+                              <button 
+                                className="reject-btn"
+                                //onClick={() => handleReject(approver.approver)}
+                              >
+                                Reject
+                              </button>
+                              <button 
+                                className="info-btn"
+                                //onClick={() => handleNeedMoreInfo(approver.approver)}
+                              >
+                                Need More Info
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Communication Box */}
+                  <div className="audit-column">
+                    <h3>COMMUNICATION BOX</h3>
+                    <div className="communication-list">
+                      {/* {requestData.communicationBox.map((comm, index) => (
+                        <div key={index} className="communication-item">
+                          <div className="comm-header">
+                            <span className="comm-sr">{comm.sr}</span>
+                            <span className="comm-created">{comm.created}</span>
+                          </div>
+                          <div className="comm-date">{comm.date}</div>
+                          <div className="comm-decision">
+                            <span className="decision-badge">{comm.decision}</span>
+                            <span className="comm-remarks">{comm.remarks}</span>
+                          </div>
+                        </div>
+                      ))} */}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
 
         {/* Form Actions */}
         <div className="form-actions">
